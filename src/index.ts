@@ -4,6 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 
 import * as animation from "./tools/animation.js";
 import * as comps from "./tools/comps.js";
+import * as editing from "./tools/editing.js";
 import * as effects from "./tools/effects.js";
 import * as layers from "./tools/layers.js";
 import * as project from "./tools/project.js";
@@ -11,7 +12,7 @@ import * as render from "./tools/render.js";
 import * as scripting from "./tools/scripting.js";
 
 const server = new McpServer(
-  { name: "after-effects", version: "0.1.0" },
+  { name: "after-effects", version: "0.2.0" },
   {
     capabilities: { tools: {} },
     instructions:
@@ -25,7 +26,8 @@ const server = new McpServer(
       "Property paths are dot-separated and accept display names or matchNames: 'Transform.Position', " +
       "'Effects.Gaussian Blur.Blurriness'. When unsure of a name, use ae_get_property on the parent " +
       "group or ae_list_effect_params — both list valid children.\n\n" +
-      "Anything the typed tools don't cover can be done with ae_run_script, which runs raw ExtendScript.",
+      "For beat-synced edits, use ae_analyze_audio_beats (with addMarkers=true), ae_precompose, " +
+      "ae_set_keyframe_ease, and ae_apply_preset. Anything the typed tools don't cover can be done with ae_run_script.",
   }
 );
 
@@ -34,6 +36,7 @@ comps.register(server);
 layers.register(server);
 animation.register(server);
 effects.register(server);
+editing.register(server);
 render.register(server);
 scripting.register(server);
 

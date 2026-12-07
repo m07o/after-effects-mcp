@@ -140,6 +140,9 @@ Or add it to a client config by hand:
 **Effects**
 `ae_search_effects` · `ae_apply_effect` · `ae_list_effect_params` · `ae_remove_effect`
 
+**Editing & Beat Sync**
+`ae_analyze_audio_beats` · `ae_add_markers` · `ae_apply_preset` · `ae_set_keyframe_ease` · `ae_precompose`
+
 **Output**
 `ae_save_frame` · `ae_render` · `ae_render_templates`
 
