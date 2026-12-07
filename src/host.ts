@@ -47,6 +47,7 @@ export function exec(
       resolve({ code: null, stdout, stderr: stderr + String(e), timedOut });
     });
 
+    child.stdin.on("error", () => {});
     if (input !== undefined) { child.stdin.write(input); }
     child.stdin.end();
   });

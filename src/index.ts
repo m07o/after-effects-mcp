@@ -12,7 +12,7 @@ import * as render from "./tools/render.js";
 import * as scripting from "./tools/scripting.js";
 
 const server = new McpServer(
-  { name: "after-effects", version: "0.2.0" },
+  { name: "after-effects", version: "0.3.0" },
   {
     capabilities: { tools: {} },
     instructions:

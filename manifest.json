@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "after-effects-mcp",
   "display_name": "After Effects",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Build and animate compositions in Adobe After Effects, and render frames back to check the result.",
   "long_description": "Drives Adobe After Effects through ExtendScript, using the scripting bridge that ships with After Effects itself — no panel or extension to install inside AE.\n\nCovers projects, compositions, layers, keyframes, expressions, effects and rendering, plus a raw ExtendScript escape hatch for anything the typed tools don't reach. `ae_save_frame` renders a frame and returns it as an image, so Claude can look at what it built instead of assuming an edit landed.\n\nEvery mutating tool opens its own undo group, so anything Claude does is one undo away.\n\n**Requires After Effects to be running.** On macOS the first call raises a system prompt asking to allow control of After Effects, which must be approved. On both platforms, *Allow Scripts to Write Files and Access Network* must be enabled in After Effects' Scripting & Expressions settings.",
   "author": {
@@ -198,6 +198,26 @@
     {
       "name": "ae_precompose",
       "description": "Pre-compose layers together or individually with Motion Blur and Pixel Motion enabled."
+    },
+    {
+      "name": "ae_time_remap",
+      "description": "Enable Time Remapping + Pixel Motion and apply Speed Ramp / Water Slide / Microwave presets."
+    },
+    {
+      "name": "ae_split_at_times",
+      "description": "Split a layer at multiple timestamps or beat markers using AE 2020-safe duplicate+trim."
+    },
+    {
+      "name": "ae_apply_effect_stack",
+      "description": "Apply an ordered stack of effects and parameters to a layer in a single undo group."
+    },
+    {
+      "name": "ae_add_mask",
+      "description": "Add a rectangle, ellipse, or custom polygon mask with feather, opacity, and inversion."
+    },
+    {
+      "name": "ae_contact_sheet",
+      "description": "Render 2-12 frames from a composition in a single call for fast visual review."
     }
   ]
 }

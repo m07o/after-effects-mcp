@@ -104,12 +104,15 @@ export function register(server: McpServer): void {
         var time = AEMCP.time(comp, ARGS.time, comp.time);
         var file = new File(ARGS.path);
 
+        if (typeof comp.saveFrameToPng !== 'function') {
+            AEMCP.err('comp.saveFrameToPng is not supported in this After Effects version. Use ae_render as a fallback.');
+        }
         try {
             comp.saveFrameToPng(time, file);
         } catch (e) {
             AEMCP.err('Could not write the frame: ' + e.message +
-                      '. Enable "Allow Scripts to Write Files and Access Network" in ' +
-                      'After Effects > Settings > Scripting & Expressions.');
+                      '. Check "Allow Scripts to Write Files and Access Network" in ' +
+                      'Scripting & Expressions, or ensure AE supports saveFrameToPng.');
         }
 
         return {
@@ -137,7 +140,9 @@ export function register(server: McpServer): void {
 
       downscale(renderPath, args.maxSize ?? 1200);
       const bytes = readFileSync(renderPath);
-      if (args.outputPath) { rmSync(renderPath, { force: true }); }
+      if (args.outputPath || bytes.length <= MAX_EMBED_BYTES) {
+        rmSync(renderPath, { force: true });
+      }
 
       if (bytes.length > MAX_EMBED_BYTES) {
         return json(
@@ -147,10 +152,11 @@ export function register(server: McpServer): void {
         );
       }
 
+      const labelPath = args.outputPath ? `\n${args.outputPath}` : "";
       return image(
         bytes.toString("base64"),
         "image/png",
-        `${result.comp} — frame ${result.frame} (${result.time}s), ${result.width}x${result.height}\n${finalPath}`
+        `${result.comp} — frame ${result.frame} (${result.time}s), ${result.width}x${result.height}${labelPath}`
       );
     }
   );
@@ -285,5 +291,107 @@ export function register(server: McpServer): void {
           { undo: false }
         )
       )
+  );
+
+  defineTool(
+    server,
+    "ae_contact_sheet",
+    {
+      title: "Render multiple frames in one call",
+      description:
+        "Render 2 to 12 frames from a composition in a single call (at explicit timestamps or evenly spaced across " +
+        "a range) and return them as labeled images for fast visual review.",
+      readOnly: true,
+      inputSchema: {
+        comp: compRef,
+        times: z
+          .array(z.union([z.number(), z.string()]))
+          .min(2)
+          .max(12)
+          .optional()
+          .describe('Explicit timestamps (seconds or "48f"). Omit to sample evenly across startTime..endTime.'),
+        count: z
+          .number()
+          .int()
+          .min(2)
+          .max(12)
+          .optional()
+          .describe("Number of evenly spaced frames when `times` is omitted. Default: 5."),
+        startTime: z.union([z.number(), z.string()]).optional().describe("Range start when `times` is omitted. Default: 0."),
+        endTime: z.union([z.number(), z.string()]).optional().describe("Range end when `times` is omitted. Default: comp duration."),
+        maxSize: z
+          .number()
+          .int()
+          .min(64)
+          .max(1200)
+          .optional()
+          .describe("Longest edge in pixels per frame. Default: 640."),
+      },
+    },
+    async (args) => {
+      mkdirSync(FRAME_DIR, { recursive: true });
+      const batchId = Date.now();
+      const maxEdge = args.maxSize ?? 640;
+
+      const meta = await runJsx<{
+        comp: string;
+        width: number;
+        height: number;
+        frames: { time: number; frame: number; path: string }[];
+      }>(
+        `
+        var comp = AEMCP.comp(ARGS.comp);
+        if (typeof comp.saveFrameToPng !== 'function') {
+            AEMCP.err('comp.saveFrameToPng is not supported in this After Effects version.');
+        }
+        var times = [];
+        if (ARGS.times && ARGS.times.length > 0) {
+            for (var i = 0; i < ARGS.times.length; i++) {
+                times.push(AEMCP.time(comp, ARGS.times[i]));
+            }
+        } else {
+            var count = ARGS.count || 5;
+            var s = ARGS.startTime !== undefined ? AEMCP.time(comp, ARGS.startTime) : 0;
+            var e = ARGS.endTime !== undefined ? AEMCP.time(comp, ARGS.endTime) : Math.max(0, comp.duration - (1 / comp.frameRate));
+            for (var j = 0; j < count; j++) {
+                var frac = (count === 1) ? 0 : (j / (count - 1));
+                times.push(s + (e - s) * frac);
+            }
+        }
+
+        var frames = [];
+        for (var k = 0; k < times.length; k++) {
+            var t = Math.max(0, Math.min(times[k], Math.max(0, comp.duration - (1 / comp.frameRate))));
+            var outPath = ARGS.dir + '/sheet-' + ARGS.batchId + '-' + k + '.png';
+            comp.saveFrameToPng(t, new File(outPath));
+            frames.push({
+                time: AEMCP.round(t),
+                frame: Math.round(t * comp.frameRate),
+                path: outPath
+            });
+        }
+        return { comp: comp.name, width: comp.width, height: comp.height, frames: frames };
+        `,
+        { args: { ...args, dir: FRAME_DIR, batchId }, undo: false, timeoutMs: 300_000 }
+      );
+
+      const content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[] = [
+        {
+          type: "text",
+          text: `${meta.comp} — ${meta.frames.length} frames (${meta.width}x${meta.height}, resized to max ${maxEdge}px)`,
+        },
+      ];
+
+      for (const f of meta.frames) {
+        await waitForPng(f.path, 120_000);
+        downscale(f.path, maxEdge);
+        const bytes = readFileSync(f.path);
+        rmSync(f.path, { force: true });
+        content.push({ type: "text", text: `t=${f.time}s (frame ${f.frame})` });
+        content.push({ type: "image", data: bytes.toString("base64"), mimeType: "image/png" });
+      }
+
+      return { content };
+    }
   );
 }

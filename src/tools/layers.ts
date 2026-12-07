@@ -358,7 +358,17 @@ export function register(server: McpServer): void {
           }
 
           if (ARGS.op === 'split') {
-              var piece = layer.split();
+              var t = comp.time;
+              if (t <= layer.inPoint || t >= layer.outPoint) {
+                  AEMCP.err('Playhead (' + AEMCP.round(t) + 's) must be strictly inside layer bounds (' +
+                            AEMCP.round(layer.inPoint) + 's - ' + AEMCP.round(layer.outPoint) + 's) to split.');
+              }
+              var origOut = layer.outPoint;
+              var piece = layer.duplicate();
+              piece.moveBefore(layer);
+              layer.outPoint = t;
+              piece.inPoint = t;
+              piece.outPoint = origOut;
               return { original: AEMCP.serializeLayer(layer, 'minimal'), newLayer: AEMCP.serializeLayer(piece, 'minimal') };
           }
 

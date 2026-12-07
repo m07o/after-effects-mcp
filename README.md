@@ -142,10 +142,10 @@ Or add it to a client config by hand:
 `ae_search_effects` · `ae_apply_effect` · `ae_list_effect_params` · `ae_remove_effect`
 
 **Editing & Beat Sync**
-`ae_analyze_audio_beats` · `ae_add_markers` · `ae_apply_preset` · `ae_set_keyframe_ease` · `ae_precompose`
+`ae_analyze_audio_beats` · `ae_add_markers` · `ae_apply_preset` · `ae_set_keyframe_ease` · `ae_precompose` · `ae_time_remap` · `ae_split_at_times` · `ae_apply_effect_stack` · `ae_add_mask`
 
 **Output**
-`ae_save_frame` · `ae_render` · `ae_render_templates`
+`ae_save_frame` · `ae_contact_sheet` · `ae_render` · `ae_render_templates`
 
 **Escape hatches**
 `ae_run_script` · `ae_exec_menu` · `ae_list_fonts`
