@@ -293,3 +293,14 @@ masks, shape operators, text animators, puppet pins — is still reachable witho
 ## License
 
 MIT
+
+## Agent Editing Skills (`skills/`)
+
+This fork includes 6 production-ready After Effects 2020+ editing skills under `skills/` (compatible with Antigravity, Hermes Agent, Claude Code, and any Agent Skills client), each supporting automatic third-party plugin detection (`ae_search_effects`) with zero-plugin native AE 2020 fallbacks:
+
+1. `skills/ae-editing-grammar-and-timing/SKILL.md` — AE 2020 rules, 70/30 effect budget, energy arc, beat detection, and mandatory `ae_save_frame` visual verification.
+2. `skills/ae-smooth-velocity-and-zoom/SKILL.md` — "Water Slide" velocity curves (Twixtor / Native Time Remap + `PIXEL_MOTION`), face-targeted zoom, continuous camera panning, and seamless looping.
+3. `skills/ae-microwave-boomerang-edit/SKILL.md` — Microwave/ping-pong Time Remapping bounce and synchronized zoom-in/zoom-out adjustment layer cut bridges.
+4. `skills/ae-smooth-slide-transitions/SKILL.md` — 4-way alternating Smooth Slide Transitions (Left/Up/Right/Down), post-slide zoom out, and 20-frame Directional Blur cut bridges.
+5. `skills/ae-color-correction-4k/SKILL.md` — Native Free 4K Crisp CC, 720p Broadcast/Sports Anti-Pixelation CC, and Pro Plugin CC (BCC + Magic Bullet Looks).
+6. `skills/ae-viral-intro-text-and-glitch/SKILL.md` — Mobile-safe viral intro typography stack (`Bevel Alpha` + Glow + `Drop Shadow`, `Fade Up Words`, `Increase Tracking <= 8`) and Glitch Cut Bridges.
