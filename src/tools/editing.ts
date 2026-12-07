@@ -32,7 +32,7 @@ function analyzeAudioBeatsFfmpeg(
   }
   ffArgs.push("-f", "s16le", "pipe:1");
 
-  const proc = spawnSync("ffmpeg", ffArgs, { maxBuffer: 64 * 1024 * 1024 });
+  const proc = spawnSync("ffmpeg", ffArgs, { maxBuffer: 256 * 1024 * 1024 });
   if (proc.error) {
     throw new Error(`Failed to run ffmpeg: ${proc.error.message}`);
   }
@@ -62,6 +62,9 @@ function analyzeAudioBeatsFfmpeg(
 
   // Compute positive spectral/RMS flux (onset strength)
   const flux: number[] = new Array(energies.length).fill(0);
+  if (energies.length > 0) {
+    flux[0] = energies[0];
+  }
   for (let i = 1; i < energies.length; i++) {
     const diff = energies[i] - energies[i - 1];
     flux[i] = diff > 0 ? diff : 0;
@@ -73,10 +76,10 @@ function analyzeAudioBeatsFfmpeg(
   const minGapHops = Math.max(1, Math.round(minGapSec / 0.02));
   let lastPeakIdx = -minGapHops;
 
-  for (let i = 2; i < flux.length - 2; i++) {
+  for (let i = 0; i < flux.length - 1; i++) {
     const val = flux[i];
     if (val <= 0) continue;
-    if (val < flux[i - 1] || val < flux[i + 1]) continue;
+    if ((i > 0 && val < flux[i - 1]) || val < flux[i + 1]) continue;
 
     let localSum = 0;
     let count = 0;
@@ -565,6 +568,384 @@ export function register(server: McpServer): void {
           return { parentComp: comp.name, precomps: created };
           `,
           { args, undo: "MCP: pre-compose layers" }
+        )
+      )
+  );
+
+  defineTool(
+    server,
+    "ae_time_remap",
+    {
+      title: "Apply Time Remapping & Speed Ramp",
+      description:
+        "Enable Time Remapping + Pixel Motion + Motion Blur on a footage/precomp layer and apply either a preset " +
+        "('water_slide', 'microwave', 'speed_ramp', 'slow_mo') or custom compTime->sourceTime keyframes with Speed Graph ease.",
+      inputSchema: {
+        comp: compRef,
+        layer: optionalLayerRef,
+        preset: z
+          .enum(["water_slide", "microwave", "speed_ramp", "slow_mo"])
+          .optional()
+          .describe(
+            "'water_slide': fast-in -> slow-mo middle -> fast-out; 'microwave': forward to mid-beat then reverse back " +
+              "to start; 'speed_ramp': fast buildup -> slow impact -> fast exit; 'slow_mo': smooth constant slow-motion."
+          ),
+        sourceStart: z.number().min(0).optional().describe("Source footage start time in seconds. Default: layer.startTime offset or 0."),
+        sourcePeak: z.number().min(0).optional().describe("For 'microwave': source time at mid-beat peak."),
+        slowFactor: z.number().min(0.05).max(1.0).optional().describe("For 'slow_mo' or middle hold. Default: 0.4."),
+        keyframes: z
+          .array(
+            z.object({
+              compTime: z.union([z.number(), z.string()]).describe('Composition time (seconds or "24f").'),
+              sourceTime: z.number().min(0).describe("Source footage time in seconds."),
+            })
+          )
+          .min(2)
+          .optional()
+          .describe("Custom Time Remapping keyframes (overrides preset)."),
+        easeInfluence: z.number().min(0.1).max(100).optional().describe("Temporal ease influence percent. Default: 75."),
+      },
+    },
+    async (args) =>
+      json(
+        await runJsx(
+          `
+          var comp = AEMCP.comp(ARGS.comp);
+          var layer = AEMCP.layer(comp, ARGS.layer);
+          if (!layer.canSetTimeRemapEnabled) {
+              AEMCP.err('Layer "' + layer.name + '" does not support Time Remapping (must be footage or pre-comp).');
+          }
+
+          layer.motionBlur = true;
+          layer.frameBlendingType = FrameBlendingType.PIXEL_MOTION;
+          layer.timeRemapEnabled = true;
+
+          var tr = layer.property('ADBE Time Remapping');
+          while (tr.numKeys > 0) { tr.removeKey(1); }
+
+          var t0 = layer.inPoint;
+          var t1 = layer.outPoint;
+          var dur = t1 - t0;
+          var src0 = (ARGS.sourceStart !== undefined) ? ARGS.sourceStart : Math.max(0, t0 - layer.startTime);
+          var infl = ARGS.easeInfluence !== undefined ? ARGS.easeInfluence : 75;
+          var preset = ARGS.preset || 'water_slide';
+
+          if (ARGS.keyframes && ARGS.keyframes.length >= 2) {
+              for (var i = 0; i < ARGS.keyframes.length; i++) {
+                  var kf = ARGS.keyframes[i];
+                  tr.setValueAtTime(AEMCP.time(comp, kf.compTime), kf.sourceTime);
+              }
+          } else if (preset === 'microwave') {
+              var tMid = (t0 + t1) / 2;
+              var peak = (ARGS.sourcePeak !== undefined) ? ARGS.sourcePeak : (src0 + dur * 0.5);
+              tr.setValueAtTime(t0, src0);
+              tr.setValueAtTime(tMid, peak);
+              tr.setValueAtTime(t1, src0);
+              infl = ARGS.easeInfluence !== undefined ? ARGS.easeInfluence : 80;
+          } else if (preset === 'slow_mo') {
+              var factor = ARGS.slowFactor !== undefined ? ARGS.slowFactor : 0.4;
+              tr.setValueAtTime(t0, src0);
+              tr.setValueAtTime(t1, src0 + dur * factor);
+          } else {
+              // water_slide or speed_ramp: fast -> slow -> fast
+              var slowF = ARGS.slowFactor !== undefined ? ARGS.slowFactor : 0.35;
+              var tA = t0 + dur * 0.25;
+              var tB = t0 + dur * 0.75;
+              var fastSpan = dur * 0.25 * 2.2;
+              var slowSpan = dur * 0.5 * slowF;
+              tr.setValueAtTime(t0, src0);
+              tr.setValueAtTime(tA, src0 + fastSpan);
+              tr.setValueAtTime(tB, src0 + fastSpan + slowSpan);
+              tr.setValueAtTime(t1, src0 + fastSpan + slowSpan + fastSpan);
+          }
+
+          if (preset !== 'slow_mo' || ARGS.easeInfluence !== undefined) {
+              var eIn = new KeyframeEase(0, infl);
+              var eOut = new KeyframeEase(0, infl);
+              for (var k = 1; k <= tr.numKeys; k++) {
+                  tr.setInterpolationTypeAtKey(k, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
+                  tr.setTemporalEaseAtKey(k, [eIn], [eOut]);
+              }
+          }
+
+          return {
+              comp: comp.name,
+              layer: layer.name,
+              preset: ARGS.keyframes ? 'custom' : preset,
+              frameBlending: 'PIXEL_MOTION',
+              numKeys: tr.numKeys,
+              keys: AEMCP.serializeKeys(tr)
+          };
+          `,
+          { args, undo: "MCP: time remap" }
+        )
+      )
+  );
+
+  defineTool(
+    server,
+    "ae_split_at_times",
+    {
+      title: "Split a layer at multiple beat/marker times",
+      description:
+        "Split a layer into sequential segments at the given timestamps (or automatically at composition/marker times) " +
+        "using AE 2020-safe duplicate+trim (no undocumented layer.split()).",
+      inputSchema: {
+        comp: compRef,
+        layer: optionalLayerRef,
+        times: z
+          .array(z.union([z.number(), z.string()]))
+          .optional()
+          .describe('Timestamps inside the layer bounds (seconds or "48f"). Omit when fromMarkers=true.'),
+        fromMarkers: z
+          .boolean()
+          .optional()
+          .describe("If true, split at all marker times on the composition (or markerSourceLayer)."),
+        markerSourceLayer: optionalLayerRef.describe("Optional layer whose markers should be used when fromMarkers=true."),
+        namePrefix: z.string().optional().describe("Optional prefix for naming resulting segments (e.g. 'BeatClip')."),
+      },
+    },
+    async (args) =>
+      json(
+        await runJsx(
+          `
+          var comp = AEMCP.comp(ARGS.comp);
+          var layer = AEMCP.layer(comp, ARGS.layer);
+          var rawTimes = [];
+
+          if (ARGS.fromMarkers) {
+              var mTarget = (ARGS.markerSourceLayer !== undefined && ARGS.markerSourceLayer !== null)
+                  ? AEMCP.layer(comp, ARGS.markerSourceLayer).property('ADBE Marker')
+                  : comp.markerProperty;
+              if (!mTarget || mTarget.numKeys === 0) {
+                  AEMCP.err('No markers found to split at.');
+              }
+              for (var mi = 1; mi <= mTarget.numKeys; mi++) {
+                  rawTimes.push(mTarget.keyTime(mi));
+              }
+          } else if (ARGS.times && ARGS.times.length > 0) {
+              for (var ti = 0; ti < ARGS.times.length; ti++) {
+                  rawTimes.push(AEMCP.time(comp, ARGS.times[ti]));
+              }
+          } else {
+              AEMCP.err('Provide either times[] or fromMarkers=true.');
+          }
+
+          // Filter strictly inside layer bounds and deduplicate/sort ascending
+          var cuts = [];
+          var minBound = layer.inPoint + (1 / comp.frameRate);
+          var maxBound = layer.outPoint - (1 / comp.frameRate);
+          for (var c = 0; c < rawTimes.length; c++) {
+              var t = rawTimes[c];
+              if (t >= minBound && t <= maxBound) {
+                  var dup = false;
+                  for (var d = 0; d < cuts.length; d++) {
+                      if (Math.abs(cuts[d] - t) < (0.5 / comp.frameRate)) { dup = true; break; }
+                  }
+                  if (!dup) { cuts.push(t); }
+              }
+          }
+          cuts.sort(function(a, b) { return a - b; });
+          if (cuts.length === 0) {
+              AEMCP.err('No split times fell inside layer bounds (' + AEMCP.round(layer.inPoint) + 's - ' + AEMCP.round(layer.outPoint) + 's).');
+          }
+
+          var bounds = [layer.inPoint];
+          for (var bi = 0; bi < cuts.length; bi++) { bounds.push(cuts[bi]); }
+          bounds.push(layer.outPoint);
+
+          var segments = [];
+          var baseName = ARGS.namePrefix || layer.name;
+          layer.outPoint = bounds[1];
+          if (ARGS.namePrefix) { layer.name = baseName + '_1'; }
+          segments.push({ index: layer.index, name: layer.name, inPoint: AEMCP.round(layer.inPoint), outPoint: AEMCP.round(layer.outPoint) });
+
+          var prev = layer;
+          for (var s = 1; s < bounds.length - 1; s++) {
+              var seg = layer.duplicate();
+              seg.moveBefore(prev);
+              seg.inPoint = bounds[s];
+              seg.outPoint = bounds[s + 1];
+              if (ARGS.namePrefix) { seg.name = baseName + '_' + (s + 1); }
+              segments.push({ index: seg.index, name: seg.name, inPoint: AEMCP.round(seg.inPoint), outPoint: AEMCP.round(seg.outPoint) });
+              prev = seg;
+          }
+
+          return { comp: comp.name, splitCount: cuts.length, segmentCount: segments.length, segments: segments };
+          `,
+          { args, undo: "MCP: split layer at times" }
+        )
+      )
+  );
+
+  defineTool(
+    server,
+    "ae_apply_effect_stack",
+    {
+      title: "Apply multiple effects in one call",
+      description:
+        "Apply an ordered stack of effects (with optional parameters) to a layer in a single undo group — ideal for " +
+        "4K CC presets (7 effects), 720p Sports CC, or Intro Text effect stacks (Bevel Alpha + Glow + Drop Shadow).",
+      inputSchema: {
+        comp: compRef,
+        layer: optionalLayerRef,
+        effects: z
+          .array(
+            z.object({
+              effect: z.string().describe("Effect display name or matchName."),
+              name: z.string().optional().describe("Optional custom name for this effect instance."),
+              parameters: z
+                .record(z.union([z.number(), z.string(), z.boolean(), z.array(z.number())]))
+                .optional()
+                .describe("Parameter values to set on this effect."),
+            })
+          )
+          .min(1),
+      },
+    },
+    async (args) =>
+      json(
+        await runJsx(
+          `
+          var comp = AEMCP.comp(ARGS.comp);
+          var layer = AEMCP.layer(comp, ARGS.layer);
+          var parade = layer.property('ADBE Effect Parade');
+          if (!parade) { AEMCP.err('"' + layer.name + '" cannot take effects.'); }
+
+          var applied = [];
+          for (var i = 0; i < ARGS.effects.length; i++) {
+              var spec = ARGS.effects[i];
+              var matchName = AEMCP.resolveEffect(spec.effect);
+              if (!parade.canAddProperty(matchName)) {
+                  AEMCP.err('"' + spec.effect + '" cannot be applied to "' + layer.name + '".');
+              }
+              var fx = parade.addProperty(matchName);
+              if (spec.name) { fx.name = spec.name; }
+
+              var setParams = {};
+              if (spec.parameters) {
+                  for (var key in spec.parameters) {
+                      if (!spec.parameters.hasOwnProperty(key)) { continue; }
+                      var prop = AEMCP.prop(fx, key);
+                      var value = spec.parameters[key];
+                      if (prop.propertyValueType === PropertyValueType.COLOR && !(value instanceof Array)) {
+                          value = AEMCP.color(value);
+                          value.push(1);
+                      }
+                      prop.setValue(value);
+                      setParams[prop.name] = AEMCP.value(prop);
+                  }
+              }
+              applied.push({ effect: fx.name, matchName: fx.matchName, parameters: setParams });
+          }
+
+          return { comp: comp.name, layer: layer.name, appliedCount: applied.length, effects: applied };
+          `,
+          { args, undo: "MCP: apply effect stack" }
+        )
+      )
+  );
+
+  defineTool(
+    server,
+    "ae_add_mask",
+    {
+      title: "Add a mask to a layer",
+      description:
+        "Add a rectangle, ellipse, or custom polygon mask to a layer with optional feather, opacity, expansion, " +
+        "mode, and inversion (useful for subject isolation, spotlights, and split-screen reveals).",
+      inputSchema: {
+        comp: compRef,
+        layer: optionalLayerRef,
+        shape: z.enum(["rect", "ellipse", "custom"]).describe("Mask shape geometry."),
+        bounds: z
+          .array(z.number())
+          .length(4)
+          .optional()
+          .describe("[left, top, right, bottom] in layer pixels for 'rect' or 'ellipse'. Default: centered 60% box."),
+        vertices: z
+          .array(z.array(z.number()).length(2))
+          .min(3)
+          .optional()
+          .describe("[[x, y], ...] polygon vertices in layer coordinates when shape='custom'."),
+        closed: z.boolean().optional().describe("Whether the custom path is closed. Default: true."),
+        mode: z
+          .enum(["add", "subtract", "intersect", "difference", "none"])
+          .optional()
+          .describe("Mask blending mode. Default: 'add'."),
+        inverted: z.boolean().optional().describe("Invert the mask. Default: false."),
+        feather: z.number().min(0).optional().describe("Mask feather in pixels (uniform X/Y). Default: 0."),
+        opacity: z.number().min(0).max(100).optional().describe("Mask opacity (0-100). Default: 100."),
+        expansion: z.number().optional().describe("Mask expansion in pixels. Default: 0."),
+        name: z.string().optional().describe("Optional mask name."),
+      },
+    },
+    async (args) =>
+      json(
+        await runJsx(
+          `
+          var comp = AEMCP.comp(ARGS.comp);
+          var layer = AEMCP.layer(comp, ARGS.layer);
+          var masks = layer.property('ADBE Mask Parade');
+          if (!masks) { AEMCP.err('Layer "' + layer.name + '" does not support masks.'); }
+
+          var mask = masks.addProperty('ADBE Mask Atom');
+          if (ARGS.name) { mask.name = ARGS.name; }
+
+          var w = (layer.width && layer.width > 0) ? layer.width : comp.width;
+          var h = (layer.height && layer.height > 0) ? layer.height : comp.height;
+          var b = ARGS.bounds || [w * 0.2, h * 0.2, w * 0.8, h * 0.8];
+          var myShape = new Shape();
+
+          if (ARGS.shape === 'custom') {
+              if (!ARGS.vertices || ARGS.vertices.length < 3) {
+                  AEMCP.err("shape='custom' requires at least 3 vertices.");
+              }
+              myShape.vertices = ARGS.vertices;
+              myShape.closed = ARGS.closed !== false;
+          } else if (ARGS.shape === 'rect') {
+              var l = b[0], t = b[1], r = b[2], bot = b[3];
+              myShape.vertices = [[l, t], [r, t], [r, bot], [l, bot]];
+              myShape.closed = true;
+          } else {
+              // Ellipse via 4 Bezier points
+              var cx = (b[0] + b[2]) / 2;
+              var cy = (b[1] + b[3]) / 2;
+              var rx = (b[2] - b[0]) / 2;
+              var ry = (b[3] - b[1]) / 2;
+              var k = 0.5522847498;
+              myShape.vertices = [[cx, cy - ry], [cx + rx, cy], [cx, cy + ry], [cx - rx, cy]];
+              myShape.inTangents = [[-rx * k, 0], [0, -ry * k], [rx * k, 0], [0, ry * k]];
+              myShape.outTangents = [[rx * k, 0], [0, ry * k], [-rx * k, 0], [0, -ry * k]];
+              myShape.closed = true;
+          }
+
+          mask.property('ADBE Mask Shape').setValue(myShape);
+
+          var modeMap = {
+              add: MaskMode.ADD,
+              subtract: MaskMode.SUBTRACT,
+              intersect: MaskMode.INTERSECT,
+              difference: MaskMode.DIFFERENCE,
+              none: MaskMode.NONE
+          };
+          if (ARGS.mode && AEMCP.own(modeMap, ARGS.mode)) {
+              mask.maskMode = modeMap[ARGS.mode];
+          }
+          if (ARGS.inverted !== undefined) { mask.inverted = ARGS.inverted; }
+          if (ARGS.feather !== undefined) { mask.property('ADBE Mask Feather').setValue([ARGS.feather, ARGS.feather]); }
+          if (ARGS.opacity !== undefined) { mask.property('ADBE Mask Opacity').setValue(ARGS.opacity); }
+          if (ARGS.expansion !== undefined) { mask.property('ADBE Mask Offset').setValue(ARGS.expansion); }
+
+          return {
+              comp: comp.name,
+              layer: layer.name,
+              mask: mask.name,
+              shape: ARGS.shape,
+              totalMasks: masks.numProperties
+          };
+          `,
+          { args, undo: "MCP: add mask" }
         )
       )
   );
