@@ -331,10 +331,17 @@ export function register(server: McpServer): void {
               var results = [];
               var roots = [
                   new Folder(Folder.appPackage.fsName + '/Presets'),
-                  new Folder(Folder.appPackage.parent.fsName + '/Presets'),
-                  new Folder(Folder.myDocuments.fsName + '/Adobe/After Effects 2020/User Presets'),
-                  new Folder(Folder.myDocuments.fsName + '/Adobe')
+                  new Folder(Folder.appPackage.parent.fsName + '/Presets')
               ];
+              var adobeDocs = new Folder(Folder.myDocuments.fsName + '/Adobe');
+              if (adobeDocs.exists) {
+                  var sub = adobeDocs.getFiles();
+                  for (var s = 0; s < sub.length; s++) {
+                      if (sub[s] instanceof Folder && decodeURI(sub[s].name).indexOf('After Effects') === 0) {
+                          roots.push(new Folder(sub[s].fsName + '/User Presets'));
+                      }
+                  }
+              }
               var seen = {};
               for (var r = 0; r < roots.length && results.length < limit; r++) {
                   var tmp = [];
@@ -517,6 +524,14 @@ export function register(server: McpServer): void {
               resolved.push(AEMCP.layer(comp, ARGS.layers[i]));
           }
 
+          function findLayerByCompId(parentComp, compId, fallbackName) {
+              for (var li = 1; li <= parentComp.numLayers; li++) {
+                  var cand = parentComp.layer(li);
+                  if (cand.source && cand.source.id === compId) { return cand; }
+              }
+              return parentComp.layer(fallbackName);
+          }
+
           var created = [];
           if (ARGS.individually) {
               for (var j = 0; j < resolved.length; j++) {
@@ -525,7 +540,7 @@ export function register(server: McpServer): void {
                   var inPt = lyr.inPoint;
                   var outPt = lyr.outPoint;
                   var newComp = comp.layers.precompose([lyr.index], preName, moveAttrs);
-                  var newLayer = comp.layer(preName);
+                  var newLayer = findLayerByCompId(comp, newComp.id, preName);
                   if (newLayer) {
                       newLayer.inPoint = inPt;
                       newLayer.outPoint = outPt;
@@ -539,7 +554,7 @@ export function register(server: McpServer): void {
               for (var k = 0; k < resolved.length; k++) { indices.push(resolved[k].index); }
               var groupName = ARGS.name || 'Pre-comp 1';
               var grpComp = comp.layers.precompose(indices, groupName, moveAttrs);
-              var grpLayer = comp.layer(groupName);
+              var grpLayer = findLayerByCompId(comp, grpComp.id, groupName);
               if (grpLayer) {
                   if (enableMB) { grpLayer.motionBlur = true; }
                   if (usePM) { grpLayer.frameBlendingType = FrameBlendingType.PIXEL_MOTION; }

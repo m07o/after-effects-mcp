@@ -41,6 +41,7 @@ above that line — the runtime, the tools, the scripts themselves — is identi
 
 - macOS or Windows, with Adobe After Effects installed
 - Node.js 18+
+- **FFmpeg** on `PATH` (optional — required only for `ae_analyze_audio_beats`)
 - After Effects **running**, with a project open (`ae_status` will start it for you)
 - **Allow Scripts to Write Files and Access Network** enabled in After Effects:
   *Settings → Scripting & Expressions* (macOS) or *Edit → Preferences → Scripting & Expressions*

@@ -3,15 +3,15 @@
   "manifest_version": "0.4",
   "name": "after-effects-mcp",
   "display_name": "After Effects",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Build and animate compositions in Adobe After Effects, and render frames back to check the result.",
-  "long_description": "Drives Adobe After Effects through ExtendScript, using the scripting bridge that ships with After Effects itself \u2014 no panel or extension to install inside AE.\n\nCovers projects, compositions, layers, keyframes, expressions, effects and rendering, plus a raw ExtendScript escape hatch for anything the typed tools don't reach. `ae_save_frame` renders a frame and returns it as an image, so Claude can look at what it built instead of assuming an edit landed.\n\nEvery mutating tool opens its own undo group, so anything Claude does is one undo away.\n\n**Requires After Effects to be running.** On macOS the first call raises a system prompt asking to allow control of After Effects, which must be approved. On both platforms, *Allow Scripts to Write Files and Access Network* must be enabled in After Effects' Scripting & Expressions settings.",
+  "long_description": "Drives Adobe After Effects through ExtendScript, using the scripting bridge that ships with After Effects itself — no panel or extension to install inside AE.\n\nCovers projects, compositions, layers, keyframes, expressions, effects and rendering, plus a raw ExtendScript escape hatch for anything the typed tools don't reach. `ae_save_frame` renders a frame and returns it as an image, so Claude can look at what it built instead of assuming an edit landed.\n\nEvery mutating tool opens its own undo group, so anything Claude does is one undo away.\n\n**Requires After Effects to be running.** On macOS the first call raises a system prompt asking to allow control of After Effects, which must be approved. On both platforms, *Allow Scripts to Write Files and Access Network* must be enabled in After Effects' Scripting & Expressions settings.",
   "author": {
-    "name": "23d1"
+    "name": "Mohamed menisy"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/23d1/after-effects-mcp"
+    "url": "https://github.com/m07o/after-effects-mcp"
   },
   "license": "MIT",
   "keywords": [
@@ -178,6 +178,26 @@
     {
       "name": "ae_list_fonts",
       "description": "List available fonts with their PostScript names."
+    },
+    {
+      "name": "ae_analyze_audio_beats",
+      "description": "Analyze audio with FFmpeg to detect beats/drops and optionally add timeline markers."
+    },
+    {
+      "name": "ae_add_markers",
+      "description": "Add one or more timeline markers to a composition or layer."
+    },
+    {
+      "name": "ae_apply_preset",
+      "description": "Search for installed .ffx presets or apply an Animation Preset to a layer."
+    },
+    {
+      "name": "ae_set_keyframe_ease",
+      "description": "Apply Speed Graph / temporal ease presets or custom influence to keyframes."
+    },
+    {
+      "name": "ae_precompose",
+      "description": "Pre-compose layers together or individually with Motion Blur and Pixel Motion enabled."
     }
   ]
 }
