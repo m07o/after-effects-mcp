@@ -1,40 +1,49 @@
 ---
 name: ae-editing-grammar-and-timing
-description: Core After Effects 2020 editing grammar, effect budget, energy arc, beat extraction, plugin auto-detection, and mandatory ae_save_frame visual verification loop. Load before any AE edit.
+description: Core After Effects 2020 editing grammar, MANDATORY Pre-Production Discussion & Storyboard Gate, viral duration advice, effect budget, energy arc, beat extraction, plugin auto-detection, and ae_contact_sheet visual verification. Load before ANY AE edit.
 ---
 
-# After Effects 2020 Editing Grammar & Timing
+# After Effects 2020 Editing Grammar, Planning & Timing
+
+## 0. MANDATORY Pre-Production Discussion & Storyboard Gate (BEFORE Touching AE!)
+**NEVER jump straight into `ae_create_comp` or building a timeline on a new edit without planning and discussing with the user first** (unless the user explicitly says "skip planning and execute directly"):
+1. **Inspect First**: Check footage duration/highlights (via FFmpeg contact sheet) and analyze audio beats/drops (`ae_analyze_audio_beats`, `addMarkers: false`).
+2. **Actively Challenge Duration & Retention**:
+   - For **Viral Clipping / Content Rewards / TikTok / Instagram Reels**, **15–25 seconds** retains dramatically better than 45s+.
+   - If the user's audio or requested length (e.g., 45s) feels padded or repetitive for the available footage, **proactively tell the user** and propose trimming to the sharpest 15–25s hook-to-payoff arc before editing!
+3. **Choose ONE Cohesive Style** (never mash every effect into one video):
+   - *Minimal Viral Storytelling / Clipping* (`ae-viral-minimal-and-clipping`)
+   - *Documentary 3D Camera Collage* (`ae-documentary-3d-camera`)
+   - *High-Energy Sports / AMV Beat Edit* (`ae-smooth-velocity-and-zoom`, `ae-smooth-slide-transitions`, `ae-microwave-boomerang-edit`)
+4. **Enforce Rising Chronological Story Order**:
+   - Build tension -> Key skill/turning point -> Silence/Tension pause -> **Climax / Goal / Payoff** -> Aftermath / Celebration Outro.
+   - **NEVER** place celebrations before the climax or jump backwards in the story!
+5. **Present a Shot-by-Shot Storyboard Table** (Timeline `in -> out`, Raw Source `in -> out`, What happens in the shot, Planned move/effect) and **ask the user to approve or tweak** before executing in After Effects.
 
 ## 1. Environment & AE 2020 Compatibility Rules
 - **Target Version**: Adobe After Effects 2020 (v17.7).
 - **Track Mattes**: In AE 2020, a track matte layer MUST sit directly above the layer it mattes (`trackMatteType`). Never use AE 2023+ APIs such as `setTrackMatte()`.
-- **Plugin Auto-Detection**: Always call `ae_search_effects` before applying any third-party plugin (`Twixtor`, `S_BlurMoCurves`, `S_Shake`, `BCC`, `Looks`, `Deep Glow`, `Glitchify`). If a plugin is missing, automatically fall back to the Native AE 2020 equivalent documented in each skill.
-- **Smooth Motion Defaults**: For edits, enable **Motion Blur** on all animated layers and the comp (`comp.motionBlur = true`), and use **Pixel Motion** (`FrameBlendingType.PIXEL_MOTION`)—never `FRAME_MIX`—when time-remapping clips to avoid ghosting.
-- **No Black Borders**: Keep clip scale `>= 104%` (or apply `Motion Tile` with `Mirror Edges = true`) whenever adding camera shake, zoom, or slide transitions.
+- **Splitting Layers**: Use `ae_split_at_times` or `ae_layer_op` (`op: "split"`, which uses AE 2020-safe `duplicate + trim`) — never rely on undocumented `layer.split()`.
+- **Plugin Auto-Detection**: Always call `ae_search_effects` before applying any third-party plugin (`Twixtor`, `S_BlurMoCurves`, `S_Shake`, `BCC`, `Looks`, `Deep Glow`, `Glitchify`, `Shadow Studio`, `Twitch`). If missing, automatically use the Native AE 2020 fallback documented in each skill.
+- **Smooth Motion Defaults**: Enable **Motion Blur** (`comp.motionBlur = true`) and **Pixel Motion** (`FrameBlendingType.PIXEL_MOTION`) — never `FRAME_MIX` — on time-remapped clips to avoid ghosting.
+- **No Black Borders**: Keep clip scale `>= 104%` (or apply `Motion Tile` with `Mirror Edges = true`) whenever adding shake, zoom, or slide transitions.
 
-## 2. Beat & Drop Detection Before Cutting
-1. Inspect the audio duration with `ffprobe` and lock the composition duration to match the audio exactly.
-2. Extract Kick/Bass beats using a `180Hz` lowpass filter (`ffmpeg -i audio.mp3 -af "lowpass=f=180" ...` + Python energy onset detection) OR in AE via `Convert Audio to Keyframes` (`Both Channels` spikes).
-3. Classify timestamps into:
-   - **Main Drops** (highest bass onset jumps): reserve heavy impact effects here.
-   - **Regular Beats**: use clean hard cuts or subtle camera movement.
-   - **Tension Pauses / Breathers**: slow motion or gentle slow zoom with zero shake/flash.
+## 2. Beat & Drop Detection
+1. Lock the comp duration to match the chosen audio cut exactly.
+2. Call `ae_analyze_audio_beats` (`mode: "bass"`, `addMarkers: true`) to place green Beat markers and red DROP markers directly on the comp.
+3. Classify moments:
+   - **Main Drops**: reserve impact effects (Velocity/Speed Ramp, Zoom Punch, short 0.20s–0.30s Shake, 0.12s–0.18s Flash).
+   - **Regular Beats**: clean Hard Cuts or subtle camera drift.
+   - **Tension Pauses**: slow zoom or slow-mo with ZERO shake/flash.
 
-## 3. Effect Budget & Energy Arc (From Classic Editing Grammar)
-- **70/30 Effect Budget**: At least 70% of cuts should be clean Hard Cuts or subtle motion; reserve heavy effects (Shake, Exposure Flash, Glitch, Speed Ramp) strictly for **Drops** and major scene transitions so the viewer does not become numb.
-- **Standard 30s–45s Edit Energy Arc**:
-  - **Hook (0–4s)**: Strongest opening visual or buildup, slow zoom (`104% -> 114%`), clean fade-in (`0.3s–0.4s`), optional viral intro typography.
-  - **Buildup (4s–Drop 1)**: Rhythmic hard cuts on beats, alternating wide and close-up framing, centered subject faces.
-  - **Drop 1**: Impact moment—Zoom Punch + short Shake (`0.20s–0.30s` max) + Exposure Flash (`0.12s–0.18s`).
-  - **Action Beats**: Clean rhythmic cuts on beats; alternate horizontal/vertical slide transitions if using stylized transitions.
-  - **Tension Pause**: Brief slow-down (`1.5s–2.5s`) right before the climax drop.
-  - **Climax Drop**: Velocity / Time Remap Speed Ramp + Zoom Punch + short Shake + Flash.
-  - **Outro (last 4–8s)**: Celebration / emotional payoff, smooth slow-mo, audio + video fade-out over the final `1.5s`.
+## 3. Effect Budget (70/30 Rule)
+- At least **70%** of cuts should be clean Hard Cuts or subtle motion; reserve heavy effects strictly for **Drops** and key story turns so the viewer doesn't suffer visual fatigue.
+- Match effect intensity to audio energy: chill/smooth audio = clean minimal cuts; hard bass drops = punchy velocity & transitions.
 
-## 4. Mandatory Visual Self-Review (`ae_save_frame`)
-After building or modifying any edit, ALWAYS call `ae_save_frame` on 4–6 key timestamps (Hook, Drop 1, Speed Ramp mid-frame, Climax, Outro) and visually inspect the rendered PNGs for:
+## 4. Mandatory Visual Self-Review (`ae_contact_sheet`)
+After building or editing any comp, ALWAYS call **`ae_contact_sheet`** on 5–6 key timestamps (Hook, Pre-Drop, Drop 1, Mid Transition, Climax, Outro) in a single call and inspect the rendered PNGs for:
 - Black edges or un-mirrored borders
-- Ghosting / double images (switch `FRAME_MIX` -> `PIXEL_MOTION`)
-- Over-exposed flashes or clipped highlights
-- Off-center faces (adjust Position / Anchor Point / `Center X, Y`)
-Fix any defect immediately, re-render the affected frame, and call `ae_save_project`.
+- Ghosting / double images (verify `PIXEL_MOTION`)
+- Over-exposed flashes, crushed shadows, or unreadable text
+- Off-center faces
+Fix any defect immediately, re-check with `ae_contact_sheet` or `ae_save_frame`, and call `ae_save_project`.

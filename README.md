@@ -300,11 +300,13 @@ MIT
 
 ## Agent Editing Skills (`skills/`)
 
-This fork includes 6 production-ready After Effects 2020+ editing skills under `skills/` (compatible with Antigravity, Hermes Agent, Claude Code, and any Agent Skills client), each supporting automatic third-party plugin detection (`ae_search_effects`) with zero-plugin native AE 2020 fallbacks:
+This fork includes 8 production-ready After Effects 2020+ editing skills under `skills/` (compatible with Antigravity, Hermes Agent, Claude Code, and any Agent Skills client), each supporting automatic third-party plugin detection (`ae_search_effects`) with zero-plugin native AE 2020 fallbacks:
 
-1. `skills/ae-editing-grammar-and-timing/SKILL.md` — AE 2020 rules, 70/30 effect budget, energy arc, beat detection, and mandatory `ae_save_frame` visual verification.
-2. `skills/ae-smooth-velocity-and-zoom/SKILL.md` — "Water Slide" velocity curves (Twixtor / Native Time Remap + `PIXEL_MOTION`), face-targeted zoom, continuous camera panning, and seamless looping.
-3. `skills/ae-microwave-boomerang-edit/SKILL.md` — Microwave/ping-pong Time Remapping bounce and synchronized zoom-in/zoom-out adjustment layer cut bridges.
-4. `skills/ae-smooth-slide-transitions/SKILL.md` — 4-way alternating Smooth Slide Transitions (Left/Up/Right/Down), post-slide zoom out, and 20-frame Directional Blur cut bridges.
-5. `skills/ae-color-correction-4k/SKILL.md` — Native Free 4K Crisp CC, 720p Broadcast/Sports Anti-Pixelation CC, and Pro Plugin CC (BCC + Magic Bullet Looks).
-6. `skills/ae-viral-intro-text-and-glitch/SKILL.md` — Mobile-safe viral intro typography stack (`Bevel Alpha` + Glow + `Drop Shadow`, `Fade Up Words`, `Increase Tracking <= 8`) and Glitch Cut Bridges.
+1. `skills/ae-editing-grammar-and-timing/SKILL.md` — Mandatory Pre-Production Discussion & Storyboard Gate, viral duration advice, AE 2020 rules, 70/30 effect budget, beat detection, and `ae_contact_sheet` visual verification.
+2. `skills/ae-viral-minimal-and-clipping/SKILL.md` — Viral Minimal Storytelling & Content Rewards Clipping (15–25s 9:16): clean White/Grid BG, Chained Null camera rig, Free Realistic Shadow (`CC Radial Fast Blur`), B&W `Tint` + Red Accent, `CC Cylinder` 3D flying bills/paper, circular carousels, and texture polish.
+3. `skills/ae-documentary-3d-camera/SKILL.md` — Documentary 3D Camera Collage (`15 fps`, 35mm Two-Node Camera, Z-depth parallax, Rack Focus DOF, Procedural `Turbulent Displace` clouds), ±20–30 frame Beat-Anchor Twixtor timing, and `CC Toner`/PiP accents.
+4. `skills/ae-smooth-velocity-and-zoom/SKILL.md` — "Water Slide" velocity curves (Twixtor / Native Time Remap + `PIXEL_MOTION`), face-targeted zoom, continuous camera panning, and seamless looping.
+5. `skills/ae-microwave-boomerang-edit/SKILL.md` — Microwave/ping-pong Time Remapping bounce and synchronized zoom-in/zoom-out adjustment layer cut bridges.
+6. `skills/ae-smooth-slide-transitions/SKILL.md` — 4-way alternating Smooth Slide Transitions (Left/Up/Right/Down), post-slide zoom out, and 20-frame Directional Blur cut bridges.
+7. `skills/ae-color-correction-4k/SKILL.md` — Native Free 4K Crisp CC, 720p Broadcast/Sports Anti-Pixelation CC, and Pro Plugin CC (BCC + Magic Bullet Looks).
+8. `skills/ae-viral-intro-text-and-glitch/SKILL.md` — Mobile-safe viral intro typography stack (`Bevel Alpha` + Glow + `Drop Shadow`, `Fade Up Words`, `Increase Tracking <= 8`) and Glitch Cut Bridges.
