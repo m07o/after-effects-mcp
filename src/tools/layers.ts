@@ -50,6 +50,15 @@ export function register(server: McpServer): void {
           .optional()
           .describe("light layers: light type. Default: point."),
 
+        cameraPreset: z
+          .enum(["24mm", "35mm", "50mm", "85mm"])
+          .optional()
+          .describe("camera layers: focal-length preset. Zoom = focal / 36 * compWidth (AE's own fit-to-width math). Default: AE's built-in camera preset."),
+        cameraZoom: z.number().positive().optional().describe("camera layers: direct zoom in px. Overrides cameraPreset."),
+        depthOfField: z.boolean().optional().describe("camera layers: enable depth of field (off by default, like AE)."),
+        focusDistance: z.number().positive().optional().describe("camera layers: focus distance in px. Requires depthOfField: true."),
+        aperture: z.number().min(0).optional().describe("camera layers: aperture in px (blur amount). Requires depthOfField: true."),
+
         position: z.array(z.number()).optional().describe("[x, y] or [x, y, z] in comp pixels."),
         startTime: z.number().optional().describe("Seconds to offset the layer's start."),
         duration: z.number().positive().optional().describe("Seconds; trims the layer's out point."),
@@ -108,6 +117,17 @@ export function register(server: McpServer): void {
                   layer = comp.layers.addCamera(ARGS.name || 'Camera',
                                                 ARGS.position ? [ARGS.position[0], ARGS.position[1]]
                                                               : [comp.width / 2, comp.height / 2]);
+                  // Focal-length presets use AE's own fit-to-width math: zoom = focal/36 * compWidth
+                  // (a 50mm camera on a 1920px comp gets zoom 2666.67, matching AE's default).
+                  var focalMM = { '24mm': 24, '35mm': 35, '50mm': 50, '85mm': 85 };
+                  var camZoom = ARGS.cameraZoom;
+                  if (camZoom === undefined && ARGS.cameraPreset) {
+                      camZoom = focalMM[ARGS.cameraPreset] * comp.width / 36;
+                  }
+                  if (camZoom !== undefined) { layer.cameraOption.zoom = camZoom; }
+                  if (ARGS.depthOfField !== undefined) { layer.cameraOption.depthOfField = ARGS.depthOfField; }
+                  if (ARGS.focusDistance !== undefined) { layer.cameraOption.focusDistance = ARGS.focusDistance; }
+                  if (ARGS.aperture !== undefined) { layer.cameraOption.aperture = ARGS.aperture; }
                   break;
 
               case 'light':
@@ -152,8 +172,8 @@ export function register(server: McpServer): void {
     {
       title: "Set layer properties",
       description:
-        "Change a layer's name, transform, timing, parenting, blend mode or switches. " +
-        "Values set here are static — use ae_set_keyframes to animate instead.",
+        "Change a layer's name, transform, timing (incl. sourceTime for scene packs), parenting, blend mode, " +
+        "frame blending or switches. Values set here are static — use ae_set_keyframes to animate instead.",
       inputSchema: {
         comp: compRef,
         layer: optionalLayerRef,
@@ -169,6 +189,14 @@ export function register(server: McpServer): void {
         inPoint: z.number().optional().describe("Seconds."),
         outPoint: z.number().optional().describe("Seconds."),
         startTime: z.number().optional().describe("Seconds."),
+        sourceTime: z
+          .number()
+          .min(0)
+          .optional()
+          .describe(
+            "Seconds into the source footage to show at the layer's in point (e.g. a scene-pack moment). " +
+              "Computes startTime = inPoint - sourceTime for you; the timeline position stays put. Footage layers only."
+          ),
         parent: z
           .union([z.string(), z.number(), z.null()])
           .optional()
@@ -183,6 +211,13 @@ export function register(server: McpServer): void {
         solo: z.boolean().optional(),
         threeD: z.boolean().optional(),
         motionBlur: z.boolean().optional(),
+        frameBlending: z
+          .enum(["off", "frameMix", "pixelMotion"])
+          .optional()
+          .describe(
+            "Frame blending for time-remapped / 60fps clips: 'off', 'frameMix' (blend frames), " +
+              "'pixelMotion' (optical flow — best for slow-mo, never FRAME_MIX on remapped clips)."
+          ),
         adjustmentLayer: z.boolean().optional(),
         label: z.number().int().min(0).max(16).optional().describe("Label color index, 0-16."),
       },
@@ -211,6 +246,15 @@ export function register(server: McpServer): void {
           if (ARGS.startTime !== undefined) { layer.startTime = ARGS.startTime; }
           if (ARGS.inPoint !== undefined) { layer.inPoint = ARGS.inPoint; }
           if (ARGS.outPoint !== undefined) { layer.outPoint = ARGS.outPoint; }
+          if (ARGS.sourceTime !== undefined) {
+              // Show source second N at the layer's in point without moving it on the timeline.
+              // Only meaningful for file-backed footage (not solids, precomps or generated media).
+              var src = layer.source;
+              if (!src || !(src.mainSource instanceof FileSource)) {
+                  AEMCP.err('sourceTime only applies to footage layers with a file source (not solids, precomps or text).');
+              }
+              layer.startTime = layer.inPoint - ARGS.sourceTime;
+          }
 
           if (ARGS.parent !== undefined) {
               layer.parent = (ARGS.parent === null) ? null : AEMCP.layer(comp, ARGS.parent);
@@ -222,6 +266,16 @@ export function register(server: McpServer): void {
           if (ARGS.solo !== undefined) { layer.solo = ARGS.solo; }
           if (ARGS.threeD !== undefined) { layer.threeDLayer = ARGS.threeD; }
           if (ARGS.motionBlur !== undefined) { layer.motionBlur = ARGS.motionBlur; }
+          if (ARGS.frameBlending !== undefined) {
+              if (ARGS.frameBlending === 'off') {
+                  layer.frameBlending = false;
+              } else {
+                  layer.frameBlending = true;
+                  layer.frameBlendingType = (ARGS.frameBlending === 'pixelMotion')
+                      ? FrameBlendingType.PIXEL_MOTION
+                      : FrameBlendingType.FRAME_MIX;
+              }
+          }
           if (ARGS.adjustmentLayer !== undefined) { layer.adjustmentLayer = ARGS.adjustmentLayer; }
           if (ARGS.label !== undefined) { layer.label = ARGS.label; }
 

@@ -41,7 +41,7 @@ above that line — the runtime, the tools, the scripts themselves — is identi
 
 - macOS or Windows, with Adobe After Effects installed
 - Node.js 18+
-- **FFmpeg** on `PATH` (optional — required only for `ae_analyze_audio_beats`)
+- **FFmpeg** on `PATH` (optional — required only for `ae_analyze_audio_beats` and `ae_analyze_scenes`)
 - After Effects **running**, with a project open (`ae_status` will start it for you)
 - **Allow Scripts to Write Files and Access Network** enabled in After Effects:
   *Settings → Scripting & Expressions* (macOS) or *Edit → Preferences → Scripting & Expressions*
@@ -142,7 +142,7 @@ Or add it to a client config by hand:
 `ae_search_effects` · `ae_apply_effect` · `ae_list_effect_params` · `ae_remove_effect`
 
 **Editing & Beat Sync**
-`ae_analyze_audio_beats` · `ae_add_markers` · `ae_apply_preset` · `ae_set_keyframe_ease` · `ae_precompose` · `ae_time_remap` · `ae_split_at_times` · `ae_apply_effect_stack` · `ae_add_mask`
+`ae_analyze_audio_beats` · `ae_analyze_scenes` · `ae_add_markers` · `ae_apply_preset` · `ae_set_keyframe_ease` · `ae_precompose` · `ae_time_remap` · `ae_split_at_times` · `ae_apply_effect_stack` · `ae_add_mask`
 
 **Output**
 `ae_save_frame` · `ae_contact_sheet` · `ae_render` · `ae_render_templates`
@@ -292,7 +292,7 @@ masks, shape operators, text animators, puppet pins — is still reachable witho
 | "ran the script but wrote no result" | Script file access is blocked — enable *Allow Scripts to Write Files and Access Network* in **After Effects → Settings → Scripting & Expressions**. |
 | "Not authorized to send Apple events" (macOS) | Approve the host app under **System Settings → Privacy & Security → Automation**. |
 | "Could not find AfterFX.exe" (Windows) | After Effects is installed somewhere non-standard. Set `AE_APP` to the full path of `AfterFX.exe`. |
-| A font silently doesn't apply | AE wants the PostScript name. Use `ae_list_fonts` to find it. |
+| A font silently doesn't apply | AE wants the PostScript name. Use `ae_list_fonts` to find it (on AE 2020 it returns a curated system-font fallback list). |
 
 ## License
 
@@ -302,11 +302,11 @@ MIT
 
 This fork includes 8 production-ready After Effects 2020+ editing skills under `skills/` (compatible with Antigravity, Hermes Agent, Claude Code, and any Agent Skills client), each supporting automatic third-party plugin detection (`ae_search_effects`) with zero-plugin native AE 2020 fallbacks:
 
-1. `skills/ae-editing-grammar-and-timing/SKILL.md` — Mandatory Pre-Production Discussion & Storyboard Gate, viral duration advice, AE 2020 rules, 70/30 effect budget, beat detection, and `ae_contact_sheet` visual verification.
-2. `skills/ae-viral-minimal-and-clipping/SKILL.md` — Viral Minimal Storytelling & Content Rewards Clipping (15–25s 9:16): clean White/Grid BG, Chained Null camera rig, Free Realistic Shadow (`CC Radial Fast Blur`), B&W `Tint` + Red Accent, `CC Cylinder` 3D flying bills/paper, circular carousels, and texture polish.
+1. `skills/ae-editing-grammar-and-timing/SKILL.md` — Mandatory Pre-Production Discussion & Storyboard Gate, viral duration advice, AE 2020 rules (incl. `VR *` ban under Mercury Software Only), 70/30 effect budget, beat detection with `sensitivity`/`minGapSec` tuning (9–16 markers target), scene detection (`ae_analyze_scenes`), and `ae_contact_sheet` visual verification.
+2. `skills/ae-viral-minimal-and-clipping/SKILL.md` — Viral Minimal Storytelling & Content Rewards Clipping (15–25s 9:16): clean White/Grid BG, Chained Null camera rig, Free Realistic Shadow (`CC Radial Fast Blur`), B&W `Tint` + Red Accent, `CC Cylinder` 3D flying bills/paper, circular carousels, texture polish, and a Reframe & Export guide (1080×1920 / 1080×1080 with a middle-60% safe zone).
 3. `skills/ae-documentary-3d-camera/SKILL.md` — Documentary 3D Camera Collage (`15 fps`, 35mm Two-Node Camera, Z-depth parallax, Rack Focus DOF, Procedural `Turbulent Displace` clouds), ±20–30 frame Beat-Anchor Twixtor timing, and `CC Toner`/PiP accents.
-4. `skills/ae-smooth-velocity-and-zoom/SKILL.md` — "Water Slide" velocity curves (Twixtor / Native Time Remap + `PIXEL_MOTION`), face-targeted zoom, continuous camera panning, and seamless looping.
+4. `skills/ae-smooth-velocity-and-zoom/SKILL.md` — "Water Slide" velocity curves (Twixtor / Native Time Remap + `PIXEL_MOTION`), beat-spike speed hits (`beat_spike` ease preset + native `CC Force Motion Blur`), face-targeted zoom, continuous camera panning, and seamless looping.
 5. `skills/ae-microwave-boomerang-edit/SKILL.md` — Microwave/ping-pong Time Remapping bounce and synchronized zoom-in/zoom-out adjustment layer cut bridges.
 6. `skills/ae-smooth-slide-transitions/SKILL.md` — 4-way alternating Smooth Slide Transitions (Left/Up/Right/Down), post-slide zoom out, and 20-frame Directional Blur cut bridges.
 7. `skills/ae-color-correction-4k/SKILL.md` — Native Free 4K Crisp CC, 720p Broadcast/Sports Anti-Pixelation CC, and Pro Plugin CC (BCC + Magic Bullet Looks).
-8. `skills/ae-viral-intro-text-and-glitch/SKILL.md` — Mobile-safe viral intro typography stack (`Bevel Alpha` + Glow + `Drop Shadow`, `Fade Up Words`, `Increase Tracking <= 8`) and Glitch Cut Bridges.
+8. `skills/ae-viral-intro-text-and-glitch/SKILL.md` — Mobile-safe viral intro typography stack (`Bevel Alpha` + Glow + `Drop Shadow`, `Fade Up Words`, `Increase Tracking <= 8`, AE 2020 system-font fallback) and Glitch Cut Bridges (CPU-safe `Wave Warp` + `Shift Channels` RGB split).

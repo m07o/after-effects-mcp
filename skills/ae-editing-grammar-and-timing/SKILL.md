@@ -25,13 +25,21 @@ description: Core After Effects 2020 editing grammar, MANDATORY Pre-Production D
 - **Track Mattes**: In AE 2020, a track matte layer MUST sit directly above the layer it mattes (`trackMatteType`). Never use AE 2023+ APIs such as `setTrackMatte()`.
 - **Splitting Layers**: Use `ae_split_at_times` or `ae_layer_op` (`op: "split"`, which uses AE 2020-safe `duplicate + trim`) — never rely on undocumented `layer.split()`.
 - **Plugin Auto-Detection**: Always call `ae_search_effects` before applying any third-party plugin (`Twixtor`, `S_BlurMoCurves`, `S_Shake`, `BCC`, `Looks`, `Deep Glow`, `Glitchify`, `Shadow Studio`, `Twitch`). If missing, automatically use the Native AE 2020 fallback documented in each skill.
+- **GPU / Mercury Software Only — BAN `VR *` effects**: when `File > Project Settings > Video Rendering and Effects` is set to **Software Only**, any `VR *` effect (`VR Chromatic Aberrations`, `VR Glow`, ...) hard-fails with a red banner ("This effect requires GPU acceleration") — never use them in that mode. CPU-safe replacements: `Shift Channels` (RGB split), `Wave Warp` (displacement), `Transform`, `Fast Box Blur`. Other GPU effects (Lumetri, CC Force Motion Blur) do fall back to CPU but render slower — preview at **Half resolution** and purge cache (`Edit > Purge > All Memory`) between batches.
 - **Smooth Motion Defaults**: Enable **Motion Blur** (`comp.motionBlur = true`) and **Pixel Motion** (`FrameBlendingType.PIXEL_MOTION`) — never `FRAME_MIX` — on time-remapped clips to avoid ghosting.
 - **No Black Borders**: Keep clip scale `>= 104%` (or apply `Motion Tile` with `Mirror Edges = true`) whenever adding shake, zoom, or slide transitions.
 
 ## 2. Beat & Drop Detection
 1. Lock the comp duration to match the chosen audio cut exactly.
 2. Call `ae_analyze_audio_beats` (`mode: "bass"`, `addMarkers: true`) to place green Beat markers and red DROP markers directly on the comp.
-3. Classify moments:
+3. **Tuning `sensitivity` / `minGapSec` (aim for 9–16 markers on a TikTok cut, not 98)**:
+   - First run with **`addMarkers: false`** and inspect `beatCount` in the result — iterate BEFORE committing markers.
+   - Dense edit (cut on every hi-hat): defaults (`sensitivity: 1.45`, `minGapSec: 0.25`) are fine.
+   - Strong-hits-only style (rdylt09 "hard/smooth TikTok" lands on **9–16 audible markers**): raise to **`sensitivity: 1.7–2.2`** and **`minGapSec: 0.5–0.8`**.
+   - Still >30 markers on a 30–60s song → push `sensitivity` toward `2.2+`; <6 markers → step it down by 0.2.
+   - Once `beatCount` is in range, re-run with `addMarkers: true` + `clearExistingMarkers: true`.
+4. **Long VOD / podcast / match (Clipping)**: scene cuts, not beats, drive the edit — call **`ae_analyze_scenes`** (`threshold: 0.35` default; `0.25` = more cuts, `0.5` = only major shot changes; `minGapSec: 0.5`) and place Scene markers the same way. Note: FFmpeg's scene score is **luma-weighted** — a cut that only changes color at the same brightness (graphic swaps, similar-luma shots) can score near 0; if a clearly visible cut is missed, lower `threshold` toward `0.15–0.25`.
+5. Classify moments:
    - **Main Drops**: reserve impact effects (Velocity/Speed Ramp, Zoom Punch, short 0.20s–0.30s Shake, 0.12s–0.18s Flash).
    - **Regular Beats**: clean Hard Cuts or subtle camera drift.
    - **Tension Pauses**: slow zoom or slow-mo with ZERO shake/flash.
