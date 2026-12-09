@@ -1,6 +1,6 @@
 {
   "name": "after-effects-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "MCP server that drives Adobe After Effects via ExtendScript over the AppleScript bridge.",
   "type": "module",
   "bin": {

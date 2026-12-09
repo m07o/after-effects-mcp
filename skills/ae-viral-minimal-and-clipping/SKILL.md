@@ -66,3 +66,8 @@ Use this to fly screenshots, headlines, or $100 bills across the frame to cover 
 - **Halftone/Dot Texture**: `Blending Mode = SOFT_LIGHT` (`20%`) or `MULTIPLY` (`18%`).
 - **Top Adjustment Layer**: **`CC Vignette`** (subtle edge focus).
 - Finish with **`ae_contact_sheet`** across 5–6 beats to verify clean typography, zero clipped shadows, and crisp framing.
+
+## 8. Reframe & Export for TikTok / Reels (Content Rewards)
+- **Target comps**: `1080×1920` (9:16 TikTok / Reels / Shorts) or `1080×1080` (square feed), **30 fps**. Re-crop landscape `16:9` source footage by scaling the layer to **≥ 200%** and re-centering the subject.
+- **Safe Zone — keep the middle 60% clean**: TikTok's right rail (like/comment/share buttons), top bar, and bottom caption/username overlay cover the edges. Faces, keywords, numbers and key text must stay inside the **central 60% of width AND height** — never place critical content in the outer 20% on any side. Verify with `ae_contact_sheet` before rendering.
+- **Render**: call `ae_render_templates` to list the AE output-module templates on the machine, pick an **H.264** template (e.g. "H.264 - Match Render Settings - 15 Mbps", VBR 2-pass, ~10–15 Mbps for 1080p), then `ae_render` (or `queueOnly: true` + `ae_exec_menu` to start the render queue manually). Keep **Maximum Render Quality ON** when the layer was scaled ≥ 200% so the upscale stays sharp — soft/blurry clips get penalized by platform recompression.

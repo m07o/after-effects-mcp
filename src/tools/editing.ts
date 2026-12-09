@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { runJsx } from "../bridge.js";
@@ -125,6 +127,75 @@ function analyzeAudioBeatsFfmpeg(
   };
 }
 
+interface SceneAnalysis {
+  videoPath: string;
+  threshold: number;
+  minGapSec: number;
+  sceneCount: number;
+  scenesSec: number[];
+}
+
+function analyzeScenesFfmpeg(videoPath: string, threshold = 0.35, minGapSec = 0.5): SceneAnalysis {
+  if (!existsSync(videoPath)) {
+    throw new Error(`Video file not found: ${videoPath}`);
+  }
+
+  // ffmpeg runs inside tmpdir with a plain relative score file, because Windows
+  // tmp paths contain a colon that would break the filter option parser.
+  const scoreName = `ae-scenes-${process.pid}-${Date.now()}.txt`;
+  const ffArgs = [
+    "-v", "error",
+    "-nostats",
+    "-i", videoPath,
+    "-vf", `select='gt(scene,${threshold})',metadata=print:file=${scoreName}`,
+    "-an",
+    "-f", "null",
+    "-",
+  ];
+
+  try {
+    const proc = spawnSync("ffmpeg", ffArgs, { cwd: tmpdir(), maxBuffer: 64 * 1024 * 1024 });
+    if (proc.error) {
+      throw new Error(`Failed to run ffmpeg: ${proc.error.message}`);
+    }
+    if (proc.status !== 0) {
+      const errText = proc.stderr ? proc.stderr.toString("utf8").trim() : "unknown ffmpeg error";
+      throw new Error(`ffmpeg failed (exit ${proc.status}): ${errText}`);
+    }
+
+    const scorePath = join(tmpdir(), scoreName);
+    if (!existsSync(scorePath)) {
+      // No file means the detector never fired: a static video with no cuts above threshold.
+      return { videoPath, threshold, minGapSec, sceneCount: 0, scenesSec: [] };
+    }
+
+    const text = readFileSync(scorePath, "utf8");
+    const times: number[] = [];
+    const re = /pts_time:([0-9]+(?:\.[0-9]+)?)/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      times.push(Number(m[1]));
+    }
+    times.sort((a, b) => a - b);
+
+    const scenes: number[] = [];
+    for (const t of times) {
+      if (scenes.length === 0 || t - scenes[scenes.length - 1] >= minGapSec) {
+        scenes.push(Number(t.toFixed(3)));
+      }
+    }
+
+    return { videoPath, threshold, minGapSec, sceneCount: scenes.length, scenesSec: scenes };
+  } finally {
+    try {
+      const scorePath = join(tmpdir(), scoreName);
+      if (existsSync(scorePath)) { unlinkSync(scorePath); }
+    } catch {
+      // Best-effort cleanup; a leftover temp file must not fail the tool.
+    }
+  }
+}
+
 export function register(server: McpServer): void {
   defineTool(
     server,
@@ -211,6 +282,92 @@ export function register(server: McpServer): void {
             markers,
           },
           undo: "MCP: add beat markers",
+        }
+      );
+
+      return json({ ...analysis, markersResult: markerRes });
+    }
+  );
+
+  defineTool(
+    server,
+    "ae_analyze_scenes",
+    {
+      title: "Detect scene cuts in a video",
+      description:
+        "Detect scene changes in a long video (VOD, match, podcast, stream) with FFmpeg's scene detector " +
+        "(select='gt(scene,threshold)') and return cut timestamps. Optionally places Scene markers directly " +
+        "on a comp/layer — the fast path for Clipping / Content Rewards workflows. Requires FFmpeg on PATH.",
+      inputSchema: {
+        videoPath: z.string().describe("Absolute path to the local video file (.mp4, .mkv, .mov, ...)."),
+        threshold: z
+          .number()
+          .min(0.01)
+          .max(1)
+          .optional()
+          .describe(
+            "Scene-change sensitivity 0.01-1. Default 0.35 (hard cuts, skips slow fades). " +
+              "Lower (e.g. 0.25) = more cuts, higher (e.g. 0.5) = only major shot changes."
+          ),
+        minGapSec: z
+          .number()
+          .min(0.1)
+          .max(60)
+          .optional()
+          .describe("Minimum gap between kept cuts in seconds. Default 0.5."),
+        addMarkers: z
+          .boolean()
+          .optional()
+          .describe("If true, automatically add Scene markers onto the target comp/layer in AE."),
+        comp: compRef,
+        layer: optionalLayerRef,
+        clearExistingMarkers: z
+          .boolean()
+          .optional()
+          .describe("When addMarkers=true, remove existing markers first. Default: false."),
+      },
+    },
+    async (args) => {
+      const analysis = analyzeScenesFfmpeg(args.videoPath, args.threshold ?? 0.35, args.minGapSec ?? 0.5);
+
+      if (!args.addMarkers) {
+        return json(analysis);
+      }
+
+      const markers = analysis.scenesSec.map((t, idx) => ({
+        time: t,
+        comment: `Scene ${idx + 1}`,
+        label: 3, // Aqua, to keep scene cuts visually distinct from beat (green) / drop (red) markers
+      }));
+
+      const markerRes = await runJsx(
+        `
+        var comp = AEMCP.comp(ARGS.comp);
+        var target = (ARGS.layer !== undefined && ARGS.layer !== null)
+            ? AEMCP.layer(comp, ARGS.layer).property('ADBE Marker')
+            : comp.markerProperty;
+        if (!target) { AEMCP.err('Target does not support markers.'); }
+        if (ARGS.clearExistingMarkers) {
+            while (target.numKeys > 0) { target.removeKey(1); }
+        }
+        var added = 0;
+        for (var i = 0; i < ARGS.markers.length; i++) {
+            var m = ARGS.markers[i];
+            var mv = new MarkerValue(m.comment || '');
+            if (m.label !== undefined) { mv.label = m.label; }
+            target.setValueAtTime(m.time, mv);
+            added++;
+        }
+        return { comp: comp.name, markersAdded: added };
+        `,
+        {
+          args: {
+            comp: args.comp,
+            layer: args.layer,
+            clearExistingMarkers: args.clearExistingMarkers ?? false,
+            markers,
+          },
+          undo: "MCP: add scene markers",
         }
       );
 
@@ -391,19 +548,21 @@ export function register(server: McpServer): void {
       title: "Shape keyframe Speed Graph curves",
       description:
         "Apply pro Speed Graph / temporal ease curves to an existing keyframed property without writing ExtendScript. " +
-        "Supports named presets ('water_slide', 'fast_in', 'fast_out', 's_curve', 'snap_cut', 'linear') or custom " +
-        "inInfluence/outInfluence values.",
+        "Supports named presets ('water_slide', 'fast_in', 'fast_out', 's_curve', 'snap_cut', 'beat_spike', " +
+        "'linear') or custom inInfluence/outInfluence values.",
       inputSchema: {
         comp: compRef,
         layer: optionalLayerRef,
         property: propertyPath,
         preset: z
-          .enum(["water_slide", "fast_in", "fast_out", "s_curve", "snap_cut", "linear"])
+          .enum(["water_slide", "fast_in", "fast_out", "s_curve", "snap_cut", "beat_spike", "linear"])
           .optional()
           .describe(
             "'water_slide': fast start & end, slow middle (velocity edits); 'fast_in': sharp snap into key 1; " +
               "'fast_out': accelerates hard into final key; 's_curve': balanced smooth zoom; " +
-              "'snap_cut': pulls outer keys hard toward middle cut key; 'linear': resets to linear."
+              "'snap_cut': pulls outer keys hard toward middle cut key; 'beat_spike': hold flat baseline, " +
+              "rush into a sharp spike at the middle key and back (beat-hit speed spikes: baseline keys at " +
+              "hit minus/plus 0.7-1s, spike value AT the hit); 'linear': resets to linear."
           ),
         inInfluence: z.number().min(0.1).max(100).optional().describe("Custom incoming ease influence (0.1-100)."),
         outInfluence: z.number().min(0.1).max(100).optional().describe("Custom outgoing ease influence (0.1-100)."),
@@ -464,6 +623,13 @@ export function register(server: McpServer): void {
               } else if (preset === 'snap_cut') {
                   if (k === 1) { inInf = 33.33; outInf = 85; }
                   else if (k === n) { inInf = 85; outInf = 33.33; }
+                  else { inInf = 15; outInf = 15; }
+              } else if (preset === 'beat_spike') {
+                  // Parthedits "Twixtor on beat" pattern: baseline keys (30-40% speed at
+                  // hit -/+ 20-30 frames) hold flat, then the curve rushes into the spike
+                  // key and back out — short influence on the spike = sharp apex.
+                  if (k === 1) { inInf = 50; outInf = 85; }
+                  else if (k === n) { inInf = 85; outInf = 50; }
                   else { inInf = 15; outInf = 15; }
               }
 

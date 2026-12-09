@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "after-effects-mcp",
   "display_name": "After Effects",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Build and animate compositions in Adobe After Effects, and render frames back to check the result.",
   "long_description": "Drives Adobe After Effects through ExtendScript, using the scripting bridge that ships with After Effects itself — no panel or extension to install inside AE.\n\nCovers projects, compositions, layers, keyframes, expressions, effects and rendering, plus a raw ExtendScript escape hatch for anything the typed tools don't reach. `ae_save_frame` renders a frame and returns it as an image, so Claude can look at what it built instead of assuming an edit landed.\n\nEvery mutating tool opens its own undo group, so anything Claude does is one undo away.\n\n**Requires After Effects to be running.** On macOS the first call raises a system prompt asking to allow control of After Effects, which must be approved. On both platforms, *Allow Scripts to Write Files and Access Network* must be enabled in After Effects' Scripting & Expressions settings.",
   "author": {
@@ -105,7 +105,7 @@
     },
     {
       "name": "ae_set_layer",
-      "description": "Set a layer's name, transform, timing, parenting, blend mode or switches."
+      "description": "Set a layer's name, transform, timing (incl. sourceTime for scene packs), parenting, blend mode, frame blending or switches."
     },
     {
       "name": "ae_set_text",
@@ -177,11 +177,15 @@
     },
     {
       "name": "ae_list_fonts",
-      "description": "List available fonts with their PostScript names."
+      "description": "List available fonts with their PostScript names (curated system-font fallback on AE 2020)."
     },
     {
       "name": "ae_analyze_audio_beats",
       "description": "Analyze audio with FFmpeg to detect beats/drops and optionally add timeline markers."
+    },
+    {
+      "name": "ae_analyze_scenes",
+      "description": "Detect scene cuts in a long video with FFmpeg and optionally place Scene markers (Clipping workflow)."
     },
     {
       "name": "ae_add_markers",
@@ -193,7 +197,7 @@
     },
     {
       "name": "ae_set_keyframe_ease",
-      "description": "Apply Speed Graph / temporal ease presets or custom influence to keyframes."
+      "description": "Shape keyframe Speed Graph curves with named presets (water_slide, fast_in, fast_out, s_curve, snap_cut, beat_spike, linear) or custom ease values."
     },
     {
       "name": "ae_precompose",

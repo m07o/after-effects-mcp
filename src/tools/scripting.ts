@@ -76,7 +76,8 @@ export function register(server: McpServer): void {
       title: "List available fonts",
       description:
         "List fonts installed for After Effects with their PostScript names — which is what ae_add_layer " +
-        "and ae_set_text expect. Setting a font that isn't listed here silently does nothing.",
+        "and ae_set_text expect. Setting a font that isn't listed here silently does nothing. On AE 2020 " +
+        "(before app.fonts existed) returns a curated list of guaranteed system fonts plus a fallback note.",
       readOnly: true,
       inputSchema: {
         query: z.string().optional().describe("Case-insensitive substring of the family or PostScript name."),
@@ -87,15 +88,37 @@ export function register(server: McpServer): void {
       json(
         await runJsx(
           `
-          if (!app.fonts) {
-              AEMCP.err('This version of After Effects does not expose the font list to scripting.');
+          var fallbackNote = null;
+          var all;
+          if (app.fonts) {
+              all = app.fonts.allFonts;
+          } else {
+              // app.fonts arrived in AE 24.0; AE 2020 (17.x) has no font list at all.
+              // Fall back to PostScript names guaranteed to exist on Windows/macOS so
+              // agents still get real, renderable fonts instead of an error.
+              all = [
+                  { postScriptName: 'ArialMT', familyName: 'Arial', styleName: 'Regular' },
+                  { postScriptName: 'Arial-BoldMT', familyName: 'Arial', styleName: 'Bold' },
+                  { postScriptName: 'Arial-Black', familyName: 'Arial Black', styleName: 'Regular' },
+                  { postScriptName: 'Impact', familyName: 'Impact', styleName: 'Regular' },
+                  { postScriptName: 'TimesNewRomanPSMT', familyName: 'Times New Roman', styleName: 'Regular' },
+                  { postScriptName: 'TimesNewRomanPS-BoldMT', familyName: 'Times New Roman', styleName: 'Bold' },
+                  { postScriptName: 'CourierNewPSMT', familyName: 'Courier New', styleName: 'Regular' },
+                  { postScriptName: 'CourierNewPS-BoldMT', familyName: 'Courier New', styleName: 'Bold' },
+                  { postScriptName: 'Verdana', familyName: 'Verdana', styleName: 'Regular' },
+                  { postScriptName: 'Tahoma', familyName: 'Tahoma', styleName: 'Regular' },
+                  { postScriptName: 'Georgia', familyName: 'Georgia', styleName: 'Regular' },
+                  { postScriptName: 'Helvetica-Bold', familyName: 'Helvetica', styleName: 'Bold' }
+              ];
+              fallbackNote = 'app.fonts requires AE 24.0+; this build returned a curated system-font ' +
+                  'fallback list. Fonts outside this list (Adobe Fonts / custom families) cannot be ' +
+                  'enumerated here — verify any font choice visually with ae_save_frame.';
           }
           // allFonts yields one entry per font FAMILY, and each entry is an array
           // of that family's faces. Indexing it directly gives the array, whose
           // postScriptName is undefined — every font serialised as {} and every
           // query matched nothing. Accept a bare face too, in case a build hands
           // one back directly.
-          var all = app.fonts.allFonts;
           var query = ARGS.query ? ARGS.query.toLowerCase() : null;
           var limit = ARGS.limit || 80;
           var hits = [];
@@ -130,7 +153,14 @@ export function register(server: McpServer): void {
                   });
               }
           }
-          return { total: total, families: all.length, shown: hits.length, fonts: hits };
+          return {
+              total: total,
+              families: all.length,
+              shown: hits.length,
+              fonts: hits,
+              fallback: fallbackNote !== null,
+              note: fallbackNote
+          };
           `,
           { args }
         )

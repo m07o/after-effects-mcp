@@ -9,7 +9,7 @@ description: Viral TikTok/Reels/Sports smooth & hard velocity (Water Slide speed
 1. Set comp to `60 fps` for ultra-smooth social edits (or match source fps when fast renders are preferred).
 2. Mute all video clip layers except intro dialogue (`layer.audioEnabled = false`).
 3. Center the subject's face in every clip (`Position X/Y`).
-4. Enable **Motion Blur** (`layer.motionBlur = true`) and **Pixel Motion** (`layer.frameBlendingType = FrameBlendingType.PIXEL_MOTION`).
+4. Enable **Motion Blur** and **Pixel Motion** in one call: `ae_set_layer` with `motionBlur: true` and `frameBlending: "pixelMotion"` (also available: `"frameMix"` / `"off"`).
 5. **Pre-Compose each edit clip individually** (`Move all attributes into new composition`) before applying velocity or zoom effects so timing stays isolated.
 
 ## 2. "Water Slide" Velocity Curve (Fast -> Slow -> Fast)
@@ -49,6 +49,16 @@ for (var k = 1; k <= tr.numKeys; k++) {
   tr.setTemporalEaseAtKey(k, [easeIn], [easeOut]);
 }
 ```
+
+## 2.5 Beat-Spike Speed Hit (Parthedits "Twixtor on Beat" pattern)
+For a speed **spike exactly ON the beat** (instead of the full water-slide U):
+1. On `Speed %` (Twixtor) or Time Remap values, place **3 keys per hit**:
+   - **Baseline** `30–40` at `hit − 20..30 frames` (0.7–1s before the beat),
+   - **Spike** (high value, e.g. `150–300`) **AT the beat**,
+   - **Baseline** `30–40` at `hit + 20..30 frames`.
+2. Apply `ae_set_keyframe_ease` with **`preset: "beat_spike"`** — holds the baseline flat, rushes into a sharp apex at the spike key and back out.
+3. **Temporal blur (native, no plugin)**: add a top **Adjustment Layer** over the speed-ramped clips and apply **`CC Force Motion Blur`** (`Sample Steps: 16` — native AE 2020, CPU-safe; raise for smoothness, lower for speed). This is the video's "Temporal Blur adjustment layer" with zero plugins.
+4. If `CC Force Motion Blur` renders too slowly on your machine, fall back to `ae_set_layer` `frameBlending: "pixelMotion"` on each clip (optical-flow blending, no adjustment layer needed).
 
 ## 3. Face-Targeted Smooth Zoom
 
