@@ -99,7 +99,7 @@ configure.
 **The first tool call will raise a macOS prompt — "Claude wants to control After Effects".**
 It must be approved or every call fails with `Not authorized to send Apple events`. Automation
 permission is granted per host application, so approving it for your terminal does not cover
-Claude Desktop, and vice versa. If you miss the prompt: **System Settings → Privacy & Security →
+Claude Desktop, and vice versa. If you miss it: **System Settings → Privacy & Security →
 Automation**.
 
 ### As a config entry
@@ -300,7 +300,7 @@ MIT
 
 ## Agent Editing Skills (`skills/`)
 
-This fork includes 8 production-ready After Effects 2020+ editing skills under `skills/` (compatible with Antigravity, Hermes Agent, Claude Code, and any Agent Skills client), each supporting automatic third-party plugin detection (`ae_search_effects`) with zero-plugin native AE 2020 fallbacks:
+This fork includes 11 production-ready After Effects 2020+ editing skills under `skills/` (compatible with Antigravity, Hermes Agent, Claude Code, and any Agent Skills client), each supporting automatic third-party plugin detection (`ae_search_effects`) with zero-plugin native AE 2020 fallbacks:
 
 1. `skills/ae-editing-grammar-and-timing/SKILL.md` — Mandatory Pre-Production Discussion & Storyboard Gate, viral duration advice, AE 2020 rules (incl. `VR *` ban under Mercury Software Only), 70/30 effect budget, beat detection with `sensitivity`/`minGapSec` tuning (9–16 markers target), scene detection (`ae_analyze_scenes`), and `ae_contact_sheet` visual verification.
 2. `skills/ae-viral-minimal-and-clipping/SKILL.md` — Viral Minimal Storytelling & Content Rewards Clipping (15–25s 9:16): clean White/Grid BG, Chained Null camera rig, Free Realistic Shadow (`CC Radial Fast Blur`), B&W `Tint` + Red Accent, `CC Cylinder` 3D flying bills/paper, circular carousels, texture polish, and a Reframe & Export guide (1080×1920 / 1080×1080 with a middle-60% safe zone).
@@ -310,3 +310,6 @@ This fork includes 8 production-ready After Effects 2020+ editing skills under `
 6. `skills/ae-smooth-slide-transitions/SKILL.md` — 4-way alternating Smooth Slide Transitions (Left/Up/Right/Down), post-slide zoom out, and 20-frame Directional Blur cut bridges.
 7. `skills/ae-color-correction-4k/SKILL.md` — Native Free 4K Crisp CC, 720p Broadcast/Sports Anti-Pixelation CC, and Pro Plugin CC (BCC + Magic Bullet Looks).
 8. `skills/ae-viral-intro-text-and-glitch/SKILL.md` — Mobile-safe viral intro typography stack (`Bevel Alpha` + Glow + `Drop Shadow`, `Fade Up Words`, `Increase Tracking <= 8`, AE 2020 system-font fallback) and Glitch Cut Bridges (CPU-safe `Wave Warp` + `Shift Channels` RGB split).
+9. `skills/ae-viral-script-and-retention/SKILL.md` — Viral Shorts Script Engineering & Retention (55–70s storytelling & 15–25s clipping): 6-beat Paradox Opener formula, mandatory fact-check gate, 3.5–4.1 words/s pacing, free local TTS (Piper/ClipChamp/AI Studio) word-level sync with 0–3f visual lead, `-14 LUFS` audio mix, and no-freeze creeping push-in camera rules.
+10. `skills/ae-3d-map-and-motion-graphics/SKILL.md` — 3D Map Animations (vector-sharp Continuously Rasterize maps, 35mm DOF camera, `Trim Paths` routes, mandatory flag/border visual audit), Reverse-Engineered Visual DNA Master Prompts, and Code-to-AE Hybrid 3D workflows (Three.js/Remotion, 8-bit `Mosaic`+`Posterize`, headless Blender).
+11. `skills/ae-sfx-overlays-and-asset-pack/SKILL.md` — Local Editing Asset Pack integration (`ae_import`), beat-synced SFX placement (Risers/Impacts/Whooshes/Pops), CPU-safe overlay blending modes (Film Burns, Light Leaks, Paper/Halftone, CRT), and built-in `Keylight (1.2)` green-screen meme keying.
